@@ -77,11 +77,15 @@ export function buildUserPrompt(
     ...(item.score !== undefined ? { score: item.score } : {}),
     ...(item.age ? { age: item.age } : {}),
     ...(item.domain ? { domain: item.domain } : {}),
+    ...(item.wordCount && item.wordCount >= 40 ? { words: item.wordCount } : {}),
+    ...(item.paragraphCount && item.paragraphCount > 1 ? { paragraphs: item.paragraphCount } : {}),
+    ...(item.hasEdit ? { hasEdit: true } : {}),
     text: truncateText(item.text, options.maxItemChars),
   }));
 
   const instructions = [
-    'Distill EVERY item in "targets" into one punchy /r/SUBREDDITNAME-style meta sentence (normal sentence case). Do not label items by thread position ("Top commenter", "Parent commenter", "Child reply", etc.)—lead directly with the trope or move.',
+    'Distill EVERY item in "targets" into one crisp sentence/phrase blending the literal point with the candid subtext (normal sentence case).',
+    'Vary sentence openings across items; never start with thread-position or generic labels ("Top commenter", "Parent commenter", "Child reply", "User", "Someone").',
     contextOnly.length > 0
       ? 'Use "context_only" strictly for background understanding—DO NOT emit output lines for context_only IDs.'
       : null,

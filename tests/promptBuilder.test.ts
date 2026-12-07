@@ -33,6 +33,9 @@ describe('promptBuilder', () => {
           depth: 1,
           author: 'u2',
           score: 642,
+          wordCount: 95,
+          paragraphCount: 3,
+          hasEdit: true,
           text: 'Technically quiet enjoyment only applies to landlords.',
         },
       ],
@@ -48,5 +51,8 @@ describe('promptBuilder', () => {
     assert.match(built.userPrompt, /DO NOT emit output lines for context_only IDs/);
     assert.match(built.userPrompt, /"context_only"/);
     assert.match(built.userPrompt, /"t1_002"/);
+    assert.match(built.userPrompt, /"words":95/);
+    assert.match(built.userPrompt, /"paragraphs":3/);
+    assert.match(built.userPrompt, /"hasEdit":true/);
   });
 });

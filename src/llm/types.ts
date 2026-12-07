@@ -47,6 +47,9 @@ export interface DistillItem {
   flair?: string | null;
   postType?: string;
   domain?: string | null;
+  wordCount?: number;
+  paragraphCount?: number;
+  hasEdit?: boolean;
   text: string;
 }
 

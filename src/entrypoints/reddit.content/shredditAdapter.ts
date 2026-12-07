@@ -49,6 +49,45 @@ function getCommentBodyElement(comment: HTMLElement): HTMLElement | null {
   );
 }
 
+const EDIT_MARKER_RE = /(?:^|\n)\s*(?:edit|update)\s*(?:\d*)?\s*[:\-–—]/i;
+
+function extractStructuredText(el: HTMLElement): {
+  text: string;
+  wordCount: number;
+  paragraphCount: number;
+  hasEdit: boolean;
+} {
+  const blocks = Array.from(el.querySelectorAll<HTMLElement>('p, blockquote, li'));
+  let text = '';
+  let paragraphCount = 0;
+
+  if (blocks.length > 0) {
+    const lines: string[] = [];
+    for (const block of blocks) {
+      // Skip <p> nested inside <blockquote> so quoted text is not duplicated
+      if (block.tagName === 'P' && block.closest('blockquote')) continue;
+      const raw = block.textContent?.trim() ?? '';
+      if (!raw) continue;
+      if (block.tagName === 'BLOCKQUOTE') {
+        lines.push(`> ${raw.replace(/\s+/g, ' ')}`);
+      } else {
+        lines.push(raw.replace(/\s+/g, ' '));
+        paragraphCount++;
+      }
+    }
+    text = lines.join('\n').trim();
+  }
+
+  if (!text) {
+    text = (el.textContent ?? '').trim();
+    paragraphCount = text ? text.split(/\n{2,}/).filter((p) => p.trim()).length : 0;
+  }
+
+  const wordCount = text ? text.split(/\s+/).filter(Boolean).length : 0;
+  const hasEdit = EDIT_MARKER_RE.test(text);
+  return { text, wordCount, paragraphCount, hasEdit };
+}
+
 function getPostImageUrl(post: HTMLElement): string | null {
   const img =
     post.querySelector<HTMLImageElement>('img#post-image') ??
@@ -174,19 +213,24 @@ export function extractSinglePost(post: HTMLElement): ExtractedBundle | null {
   }
 
   const bodyEl = getPostBodyElement(post);
-  const bodyText = bodyEl?.textContent?.trim() ?? '';
-  if (bodyEl && bodyText && !DELETED_RE.test(bodyText)) {
-    const id = `${postId}:body`;
-    targets.set(id, bodyEl);
-    items.push({
-      id,
-      kind: 'post_body',
-      parentId: postId,
-      author: 'OP',
-      role: 'OP',
-      subreddit,
-      text: bodyText,
-    });
+  if (bodyEl) {
+    const bodyStats = extractStructuredText(bodyEl);
+    if (bodyStats.text && !DELETED_RE.test(bodyStats.text)) {
+      const id = `${postId}:body`;
+      targets.set(id, bodyEl);
+      items.push({
+        id,
+        kind: 'post_body',
+        parentId: postId,
+        author: 'OP',
+        role: 'OP',
+        subreddit,
+        wordCount: bodyStats.wordCount,
+        paragraphCount: bodyStats.paragraphCount,
+        hasEdit: bodyStats.hasEdit,
+        text: bodyStats.text,
+      });
+    }
   }
 
   if (items.length === 0) return null;
@@ -228,8 +272,9 @@ export function extractPostAndComments(
     if (comment.hasAttribute('collapsed')) continue;
 
     const bodyEl = getCommentBodyElement(comment);
-    const text = bodyEl?.textContent?.trim() ?? '';
-    if (!bodyEl || !text || DELETED_RE.test(text)) continue;
+    if (!bodyEl) continue;
+    const stats = extractStructuredText(bodyEl);
+    if (!stats.text || DELETED_RE.test(stats.text)) continue;
 
     const role = detectCommentRole(comment, opAuthor);
     if (role === 'AutoMod' && !includeAutoMod) continue;
@@ -251,7 +296,10 @@ export function extractPostAndComments(
       author: aliasAuthor(rawAuthor, role),
       role,
       score,
-      text,
+      wordCount: stats.wordCount,
+      paragraphCount: stats.paragraphCount,
+      hasEdit: stats.hasEdit,
+      text: stats.text,
     });
     added++;
   }
@@ -281,6 +329,24 @@ export function extractCommentBranch(
     }
   }
 
+  // Include direct parent comment in context_only when distilling a nested reply branch
+  const parentComment = rootComment.parentElement?.closest<HTMLElement>('shreddit-comment');
+  if (parentComment && parentComment !== rootComment) {
+    const parentBodyEl = getCommentBodyElement(parentComment);
+    if (parentBodyEl) {
+      const parentStats = extractStructuredText(parentBodyEl);
+      if (parentStats.text && !DELETED_RE.test(parentStats.text)) {
+        const parentRole = detectCommentRole(parentComment, opAuthor);
+        contextOnly.push({
+          id: getStableThingId(parentComment, 't1'),
+          kind: 'comment',
+          author: aliasAuthor(parentComment.getAttribute('author') ?? '', parentRole),
+          text: parentStats.text,
+        });
+      }
+    }
+  }
+
   const branchComments = [rootComment, ...findShredditComments(rootComment)];
   const targets = new Map<string, HTMLElement>();
   const items: DistillItem[] = [];
@@ -290,8 +356,9 @@ export function extractCommentBranch(
     if (comment !== rootComment && comment.hasAttribute('collapsed')) continue;
 
     const bodyEl = getCommentBodyElement(comment);
-    const text = bodyEl?.textContent?.trim() ?? '';
-    if (!bodyEl || !text || DELETED_RE.test(text)) continue;
+    if (!bodyEl) continue;
+    const stats = extractStructuredText(bodyEl);
+    if (!stats.text || DELETED_RE.test(stats.text)) continue;
 
     const role = detectCommentRole(comment, opAuthor);
     if (role === 'AutoMod' && !includeAutoMod) continue;
@@ -308,7 +375,10 @@ export function extractCommentBranch(
       author: aliasAuthor(comment.getAttribute('author') ?? '', role),
       role,
       score: comment.getAttribute('score') ?? undefined,
-      text,
+      wordCount: stats.wordCount,
+      paragraphCount: stats.paragraphCount,
+      hasEdit: stats.hasEdit,
+      text: stats.text,
     });
   }
 

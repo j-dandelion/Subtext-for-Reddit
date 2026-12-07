@@ -98,6 +98,17 @@ export default defineContentScript({
           });
         }
       }
+      if (targetItem.kind === 'comment' && targetItem.parentId) {
+        const parentItem = source.payload.items.find((i) => i.id === targetItem.parentId);
+        if (parentItem && !contextOnly.some((c) => c.id === parentItem.id)) {
+          contextOnly.push({
+            id: parentItem.id,
+            kind: parentItem.kind,
+            author: parentItem.author,
+            text: parentItem.text,
+          });
+        }
+      }
 
       return {
         payload: {
