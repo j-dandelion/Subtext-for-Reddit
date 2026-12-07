@@ -1,8 +1,11 @@
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'wxt';
 
 export default defineConfig({
   srcDir: 'src',
-  modules: ['@wxt-dev/module-react'],
+  vite: () => ({
+    plugins: [react()],
+  }),
   manifest: {
     name: 'Subtext for Reddit',
     short_name: 'Subtext',
