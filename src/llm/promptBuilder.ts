@@ -60,8 +60,14 @@ export function buildUserPrompt(
     structured.context_only = contextOnly.map((c) => ({
       id: c.id,
       kind: c.kind,
+      ...(c.relation ? { relation: c.relation } : {}),
       author: c.author,
-      text: truncateText(c.text, Math.min(options.maxItemChars, 600)),
+      text: truncateText(
+        c.text,
+        c.relation === 'child_reply'
+          ? Math.min(options.maxItemChars, 180)
+          : Math.min(options.maxItemChars, 360),
+      ),
     }));
   }
 
@@ -85,6 +91,7 @@ export function buildUserPrompt(
 
   const instructions = [
     'Distill EVERY item in "targets" into one crisp sentence/phrase blending the literal point with the candid subtext (normal sentence case).',
+    'Detect unmarked sarcasm using *italics*, ~~strikethrough~~, ^superscript, exaggeration, subreddit tone, and any child_reply reactions.',
     'Vary sentence openings across items; never start with thread-position or generic labels ("Top commenter", "Parent commenter", "Child reply", "User", "Someone").',
     contextOnly.length > 0
       ? 'Use "context_only" strictly for background understanding—DO NOT emit output lines for context_only IDs.'

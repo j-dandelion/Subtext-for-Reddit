@@ -42,7 +42,20 @@ describe('promptBuilder', () => {
       {
         maxItemChars: 200,
         contextOnly: [
-          { id: 't3_abc:title', kind: 'post_title', author: 'OP', text: 'Chore dispute rant' },
+          {
+            id: 't3_abc:title',
+            kind: 'post_title',
+            relation: 'post_title',
+            author: 'OP',
+            text: 'Chore dispute rant',
+          },
+          {
+            id: 't1_003',
+            kind: 'comment',
+            relation: 'child_reply',
+            author: 'u3',
+            text: 'Haha you forgot the /s',
+          },
         ],
       },
     );
@@ -50,6 +63,8 @@ describe('promptBuilder', () => {
     assert.deepEqual(built.expectedIds, ['t1_002']);
     assert.match(built.userPrompt, /DO NOT emit output lines for context_only IDs/);
     assert.match(built.userPrompt, /"context_only"/);
+    assert.match(built.userPrompt, /"relation":"child_reply"/);
+    assert.match(built.userPrompt, /Detect unmarked sarcasm/);
     assert.match(built.userPrompt, /"t1_002"/);
     assert.match(built.userPrompt, /"words":95/);
     assert.match(built.userPrompt, /"paragraphs":3/);

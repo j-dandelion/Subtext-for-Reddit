@@ -203,6 +203,7 @@ async function runJob(
             contextOnly.push({
               id: item.id,
               kind: item.kind,
+              relation: item.kind,
               author: item.author,
               text: distilledById.get(item.id) ?? item.text,
             });
@@ -210,14 +211,84 @@ async function runJob(
         }
       }
 
-      const { userPrompt, expectedIds } = buildUserPrompt(payload, batchItems, {
-        maxItemChars: settings.limits.maxItemChars,
-        contextOnly,
-        hasImage: batchIndex === 0 && Boolean(imageAttachment),
-      });
+      const runStreamPass = async (
+        itemsToRun: DistillItem[],
+        attachImage: boolean,
+      ): Promise<string[]> => {
+        const { userPrompt, expectedIds } = buildUserPrompt(payload, itemsToRun, {
+          maxItemChars: settings.limits.maxItemChars,
+          contextOnly,
+          hasImage: attachImage,
+        });
 
-      const parser = new NdjsonStreamParser(expectedIds);
-      let batchUsage: UsageDelta = { inputTokens: 0, outputTokens: 0, reasoningTokens: 0 };
+        const parser = new NdjsonStreamParser(expectedIds);
+        let passUsage: UsageDelta = { inputTokens: 0, outputTokens: 0, reasoningTokens: 0 };
+
+        const stream = adapter.streamDistill(
+          {
+            provider: settings.activeProvider,
+            config: providerCfg,
+            model,
+            reasoningLevel: settings.reasoningLevel,
+            systemPrompt: settings.systemPrompt,
+            userPrompt,
+            image: attachImage ? imageAttachment : null,
+          },
+          signal,
+        );
+
+        for await (const ev of stream) {
+          if (signal.aborted) break;
+          if (ev.type === 'text_delta') {
+            const lines = parser.push(ev.delta);
+            for (const line of lines) {
+              completed++;
+              distilledById.set(line.id, line.text);
+              post({ type: 'ITEM_RESULT', jobId, id: line.id, text: line.text, fromCache: false });
+              const key = cacheKeys.get(line.id);
+              if (key) {
+                void putCachedEntry({
+                  cacheKey: key,
+                  thingId: line.id,
+                  text: line.text,
+                  modelId: model,
+                });
+              }
+            }
+          } else if (ev.type === 'usage') {
+            passUsage = ev.usage;
+          }
+        }
+
+        if (!signal.aborted) {
+          for (const line of parser.flush()) {
+            completed++;
+            distilledById.set(line.id, line.text);
+            post({ type: 'ITEM_RESULT', jobId, id: line.id, text: line.text, fromCache: false });
+            const key = cacheKeys.get(line.id);
+            if (key) {
+              void putCachedEntry({
+                cacheKey: key,
+                thingId: line.id,
+                text: line.text,
+                modelId: model,
+              });
+            }
+          }
+        }
+
+        totalUsage.inputTokens += passUsage.inputTokens;
+        totalUsage.outputTokens += passUsage.outputTokens;
+        totalUsage.reasoningTokens += passUsage.reasoningTokens;
+
+        await recordUsage({
+          usage: passUsage,
+          requests: 1,
+          itemsDistilled: parser.getReceivedCount(),
+        });
+
+        return parser.getMissingIds();
+      };
 
       post({
         type: 'BATCH_PROGRESS',
@@ -228,60 +299,18 @@ async function runJob(
         batchCount: batches.length,
       });
 
-      const stream = adapter.streamDistill(
-        {
-          provider: settings.activeProvider,
-          config: providerCfg,
-          model,
-          reasoningLevel: settings.reasoningLevel,
-          systemPrompt: settings.systemPrompt,
-          userPrompt,
-          image: batchIndex === 0 ? imageAttachment : null,
-        },
-        signal,
-      );
+      let batchMissing = await runStreamPass(batchItems, batchIndex === 0 && Boolean(imageAttachment));
 
-      for await (const ev of stream) {
-        if (signal.aborted) break;
-        if (ev.type === 'text_delta') {
-          const lines = parser.push(ev.delta);
-          for (const line of lines) {
-            completed++;
-            distilledById.set(line.id, line.text);
-            post({ type: 'ITEM_RESULT', jobId, id: line.id, text: line.text, fromCache: false });
-            const key = cacheKeys.get(line.id);
-            if (key) {
-              void putCachedEntry({ cacheKey: key, thingId: line.id, text: line.text, modelId: model });
-            }
-          }
-        } else if (ev.type === 'usage') {
-          batchUsage = ev.usage;
+      // 1-shot silent reconciliation if a small number of items were dropped by the model
+      if (!signal.aborted && batchMissing.length > 0 && batchMissing.length <= 8) {
+        const missingSet = new Set(batchMissing);
+        const retryItems = batchItems.filter((item) => missingSet.has(item.id));
+        if (retryItems.length > 0) {
+          batchMissing = await runStreamPass(retryItems, false);
         }
       }
 
-      if (!signal.aborted) {
-        for (const line of parser.flush()) {
-          completed++;
-          distilledById.set(line.id, line.text);
-          post({ type: 'ITEM_RESULT', jobId, id: line.id, text: line.text, fromCache: false });
-          const key = cacheKeys.get(line.id);
-          if (key) {
-            void putCachedEntry({ cacheKey: key, thingId: line.id, text: line.text, modelId: model });
-          }
-        }
-      }
-
-      totalUsage.inputTokens += batchUsage.inputTokens;
-      totalUsage.outputTokens += batchUsage.outputTokens;
-      totalUsage.reasoningTokens += batchUsage.reasoningTokens;
-
-      await recordUsage({
-        usage: batchUsage,
-        requests: 1,
-        itemsDistilled: parser.getReceivedCount(),
-      });
-
-      allMissing.push(...parser.getMissingIds());
+      allMissing.push(...batchMissing);
       post({
         type: 'BATCH_PROGRESS',
         jobId,

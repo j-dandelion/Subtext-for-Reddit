@@ -11,6 +11,7 @@ import {
 import {
   extractCommentBranch,
   extractPostAndComments,
+  extractSingleCommentContext,
   extractSinglePost,
   extractVisibleFeedPosts,
   findCommentHeaderRow,
@@ -86,26 +87,20 @@ export default defineContentScript({
       const targetEl = source.targets.get(itemId);
       if (!targetItem || !targetEl) return null;
 
-      const contextOnly = [...(source.payload.contextOnly ?? [])];
-      if (targetItem.kind !== 'post_title') {
+      const contextOnly =
+        targetItem.kind === 'comment'
+          ? extractSingleCommentContext(targetEl)
+          : [...(source.payload.contextOnly ?? [])];
+
+      if (targetItem.kind === 'post_body') {
         const titleItem = source.payload.items.find((i) => i.kind === 'post_title');
         if (titleItem && !contextOnly.some((c) => c.id === titleItem.id)) {
           contextOnly.push({
             id: titleItem.id,
             kind: titleItem.kind,
+            relation: 'post_title',
             author: titleItem.author,
             text: titleItem.text,
-          });
-        }
-      }
-      if (targetItem.kind === 'comment' && targetItem.parentId) {
-        const parentItem = source.payload.items.find((i) => i.id === targetItem.parentId);
-        if (parentItem && !contextOnly.some((c) => c.id === parentItem.id)) {
-          contextOnly.push({
-            id: parentItem.id,
-            kind: parentItem.kind,
-            author: parentItem.author,
-            text: parentItem.text,
           });
         }
       }

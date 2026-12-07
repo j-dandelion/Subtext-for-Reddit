@@ -56,6 +56,7 @@ export interface DistillItem {
 export interface ContextStub {
   id: string;
   kind: DistillItemKind;
+  relation?: 'post_title' | 'post_body' | 'ancestor' | 'child_reply';
   author: string;
   text: string;
 }

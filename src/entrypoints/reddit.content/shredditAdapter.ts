@@ -51,6 +51,25 @@ function getCommentBodyElement(comment: HTMLElement): HTMLElement | null {
 
 const EDIT_MARKER_RE = /(?:^|\n)\s*(?:edit|update)\s*(?:\d*)?\s*[:\-–—]/i;
 
+function serializeInlineMarkdown(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent ?? '';
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return '';
+  const el = node as HTMLElement;
+  const tag = el.tagName;
+  if (tag === 'BR') return ' ';
+  const inner = Array.from(el.childNodes).map(serializeInlineMarkdown).join('');
+  const trimmed = inner.trim();
+  if (!trimmed) return inner;
+
+  if (tag === 'EM' || tag === 'I') return `*${trimmed}*`;
+  if (tag === 'STRONG' || tag === 'B') return `**${trimmed}**`;
+  if (tag === 'DEL' || tag === 'S' || tag === 'STRIKE') return `~~${trimmed}~~`;
+  if (tag === 'SUP') return `^(${trimmed})`;
+  return inner;
+}
+
 function extractStructuredText(el: HTMLElement): {
   text: string;
   wordCount: number;
@@ -66,12 +85,12 @@ function extractStructuredText(el: HTMLElement): {
     for (const block of blocks) {
       // Skip <p> nested inside <blockquote> so quoted text is not duplicated
       if (block.tagName === 'P' && block.closest('blockquote')) continue;
-      const raw = block.textContent?.trim() ?? '';
+      const raw = serializeInlineMarkdown(block).replace(/\s+/g, ' ').trim();
       if (!raw) continue;
       if (block.tagName === 'BLOCKQUOTE') {
-        lines.push(`> ${raw.replace(/\s+/g, ' ')}`);
+        lines.push(`> ${raw}`);
       } else {
-        lines.push(raw.replace(/\s+/g, ' '));
+        lines.push(raw);
         paragraphCount++;
       }
     }
@@ -79,7 +98,7 @@ function extractStructuredText(el: HTMLElement): {
   }
 
   if (!text) {
-    text = (el.textContent ?? '').trim();
+    text = serializeInlineMarkdown(el).replace(/\s+/g, ' ').trim();
     paragraphCount = text ? text.split(/\n{2,}/).filter((p) => p.trim()).length : 0;
   }
 
@@ -307,6 +326,115 @@ export function extractPostAndComments(
   return postBundle;
 }
 
+function collectThreadContextForComment(
+  targetComment: HTMLElement,
+  options: { maxAncestors?: number; maxChildReplies?: number } = {},
+): ContextStub[] {
+  const maxAncestors = options.maxAncestors ?? 4;
+  const maxChildReplies = options.maxChildReplies ?? 0;
+
+  const post = document.querySelector<HTMLElement>('shreddit-post');
+  const opAuthor = post?.getAttribute('author') ?? undefined;
+  const aliasAuthor = createAuthorAliaser(opAuthor);
+  const contextOnly: ContextStub[] = [];
+
+  if (post) {
+    const postId = getStableThingId(post, 't3');
+    const title = post.getAttribute('post-title') || getPostTitleElement(post)?.textContent?.trim();
+    if (title) {
+      contextOnly.push({
+        id: `${postId}:title`,
+        kind: 'post_title',
+        relation: 'post_title',
+        author: 'OP',
+        text: title,
+      });
+    }
+    const bodyEl = getPostBodyElement(post);
+    if (bodyEl) {
+      const bodyStats = extractStructuredText(bodyEl);
+      if (bodyStats.text && !DELETED_RE.test(bodyStats.text)) {
+        contextOnly.push({
+          id: `${postId}:body`,
+          kind: 'post_body',
+          relation: 'post_body',
+          author: 'OP',
+          text: bodyStats.text,
+        });
+      }
+    }
+  }
+
+  // Walk up to maxAncestors parent <shreddit-comment> nodes and order top-down
+  const ancestors: HTMLElement[] = [];
+  let cursor = targetComment.parentElement?.closest<HTMLElement>('shreddit-comment') ?? null;
+  while (cursor && cursor !== targetComment && ancestors.length < maxAncestors) {
+    ancestors.push(cursor);
+    cursor = cursor.parentElement?.closest<HTMLElement>('shreddit-comment') ?? null;
+  }
+  ancestors.reverse();
+
+  for (const anc of ancestors) {
+    const bodyEl = getCommentBodyElement(anc);
+    if (!bodyEl) continue;
+    const stats = extractStructuredText(bodyEl);
+    if (!stats.text || DELETED_RE.test(stats.text)) continue;
+    const role = detectCommentRole(anc, opAuthor);
+    contextOnly.push({
+      id: getStableThingId(anc, 't1'),
+      kind: 'comment',
+      relation: 'ancestor',
+      author: aliasAuthor(anc.getAttribute('author') ?? '', role),
+      text: stats.text,
+    });
+  }
+
+  // Optionally include 1–2 direct child replies (strong signal for unmarked sarcasm)
+  if (maxChildReplies > 0) {
+    const directChildren = Array.from(
+      targetComment.querySelectorAll<HTMLElement>('shreddit-comment'),
+    ).filter(
+      (child) =>
+        child !== targetComment &&
+        child.parentElement?.closest<HTMLElement>('shreddit-comment') === targetComment,
+    );
+
+    let addedReplies = 0;
+    for (const child of directChildren) {
+      if (addedReplies >= maxChildReplies) break;
+      if (child.hasAttribute('collapsed')) continue;
+      const bodyEl = getCommentBodyElement(child);
+      if (!bodyEl) continue;
+      const stats = extractStructuredText(bodyEl);
+      if (!stats.text || DELETED_RE.test(stats.text)) continue;
+      const role = detectCommentRole(child, opAuthor);
+      contextOnly.push({
+        id: getStableThingId(child, 't1'),
+        kind: 'comment',
+        relation: 'child_reply',
+        author: aliasAuthor(child.getAttribute('author') ?? '', role),
+        text: stats.text,
+      });
+      addedReplies++;
+    }
+  }
+
+  return contextOnly;
+}
+
+/**
+ * Extracts full read-only conversational context (post title/body, up to 4 ancestors,
+ * and up to 2 direct child replies) for a single comment DOM element.
+ */
+export function extractSingleCommentContext(targetEl: HTMLElement): ContextStub[] {
+  const commentEl = targetEl.closest<HTMLElement>('shreddit-comment');
+  if (!commentEl) return [];
+  return collectThreadContextForComment(commentEl, {
+    maxAncestors: 4,
+    maxChildReplies: 2,
+  });
+}
+
 export function extractCommentBranch(
   rootComment: HTMLElement,
   maxItems = 30,
@@ -316,36 +444,10 @@ export function extractCommentBranch(
   const opAuthor = post?.getAttribute('author') ?? undefined;
   const aliasAuthor = createAuthorAliaser(opAuthor);
 
-  const contextOnly: ContextStub[] = [];
-  if (post) {
-    const title = post.getAttribute('post-title') || getPostTitleElement(post)?.textContent?.trim();
-    if (title) {
-      contextOnly.push({
-        id: `${getStableThingId(post, 't3')}:title`,
-        kind: 'post_title',
-        author: 'OP',
-        text: title,
-      });
-    }
-  }
-
-  // Include direct parent comment in context_only when distilling a nested reply branch
-  const parentComment = rootComment.parentElement?.closest<HTMLElement>('shreddit-comment');
-  if (parentComment && parentComment !== rootComment) {
-    const parentBodyEl = getCommentBodyElement(parentComment);
-    if (parentBodyEl) {
-      const parentStats = extractStructuredText(parentBodyEl);
-      if (parentStats.text && !DELETED_RE.test(parentStats.text)) {
-        const parentRole = detectCommentRole(parentComment, opAuthor);
-        contextOnly.push({
-          id: getStableThingId(parentComment, 't1'),
-          kind: 'comment',
-          author: aliasAuthor(parentComment.getAttribute('author') ?? '', parentRole),
-          text: parentStats.text,
-        });
-      }
-    }
-  }
+  const contextOnly = collectThreadContextForComment(rootComment, {
+    maxAncestors: 3,
+    maxChildReplies: 0,
+  });
 
   const branchComments = [rootComment, ...findShredditComments(rootComment)];
   const targets = new Map<string, HTMLElement>();
