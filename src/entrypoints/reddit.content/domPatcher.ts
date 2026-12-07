@@ -27,33 +27,38 @@ export function ensureBaseStylesheet(): void {
     }
 
     .subtext-node {
-      margin: 4px 0;
+      position: relative;
+      z-index: 3;
+      pointer-events: auto;
+      margin: 6px 0 8px;
       color: var(--st-text, inherit);
       font-family: var(--st-font-distilled, inherit);
       font-style: var(--st-font-style, normal);
       font-size: 14px;
-      line-height: 1.45;
+      line-height: 1.5;
       transition: opacity 0.15s ease;
     }
 
     .subtext-node[data-subtext-slot="title"] {
-      font-size: 1.2rem;
-      font-weight: 700;
-      line-height: 1.3;
+      margin: 6px 0;
+      font-size: 1.125rem;
+      font-weight: 650;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
     }
 
     html[data-subtext-treatment="bar"] .subtext-node {
       background: var(--st-accent-bg, rgba(255, 69, 0, 0.08));
       border-left: 2.5px solid var(--st-accent, #ff4500);
       border-radius: 0 var(--st-radius-box, 10px) var(--st-radius-box, 10px) 0;
-      padding: 8px 11px;
+      padding: 8px 12px;
     }
 
     html[data-subtext-treatment="card"] .subtext-node {
       background: var(--st-surface-subtle, #1d2429);
       border: 1px solid var(--st-accent-border, rgba(255, 69, 0, 0.4));
       border-radius: var(--st-radius-box, 10px);
-      padding: 8px 11px;
+      padding: 8px 12px;
     }
 
     html[data-subtext-treatment="tint"] .subtext-node {
@@ -61,7 +66,7 @@ export function ensureBaseStylesheet(): void {
       border: 1px solid var(--st-accent-border, rgba(255, 69, 0, 0.4));
       border-left: 3px solid var(--st-accent, #ff4500);
       border-radius: var(--st-radius-box, 10px);
-      padding: 8px 11px;
+      padding: 8px 12px;
     }
 
     html[data-subtext-treatment="stealth"] .subtext-node {
@@ -78,6 +83,7 @@ export function ensureBaseStylesheet(): void {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-style: normal;
       font-size: 11px;
+      line-height: 1;
     }
 
     .subtext-badge {
@@ -96,12 +102,21 @@ export function ensureBaseStylesheet(): void {
     }
 
     .subtext-btn {
+      position: relative;
+      z-index: 3;
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 22px;
+      box-sizing: border-box;
       background: var(--st-surface-subtle, #1d2429);
       color: var(--st-text-muted, #8ba2ad);
       border: 1px solid var(--st-border, #2e383e);
       border-radius: var(--st-radius-control, 9999px);
-      padding: 2px 8px;
+      padding: 0 8px;
       font-size: 11px;
+      line-height: 1;
       font-family: inherit;
       cursor: pointer;
     }
@@ -112,6 +127,9 @@ export function ensureBaseStylesheet(): void {
     }
 
     .subtext-peek-return {
+      position: relative;
+      z-index: 3;
+      pointer-events: auto;
       display: none;
       margin: 4px 0;
     }

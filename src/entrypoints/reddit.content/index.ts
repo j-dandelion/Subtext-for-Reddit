@@ -140,18 +140,22 @@ export default defineContentScript({
     const attachTriggers = (): void => {
       for (const post of findShredditPosts(document)) {
         if (post.dataset.subtextBtnAttached === 'true') continue;
-        const actionBar = findPostActionBar(post);
-        if (!actionBar) continue;
+        const mount = findPostActionBar(post);
+        if (!mount) continue;
         post.dataset.subtextBtnAttached = 'true';
 
         const label = isPostDetailPage() ? 'Distill thread' : 'Distill';
-        const btn = createTriggerPill(label, (ev) => {
-          const bundle = isPostDetailPage()
-            ? extractPostAndComments()
-            : extractSinglePost(post);
-          if (bundle) startJob(bundle, ev.shiftKey);
-        });
-        actionBar.appendChild(btn);
+        const btn = createTriggerPill(
+          label,
+          (ev) => {
+            const bundle = isPostDetailPage()
+              ? extractPostAndComments()
+              : extractSinglePost(post);
+            if (bundle) startJob(bundle, ev.shiftKey);
+          },
+          mount.placement,
+        );
+        mount.container.appendChild(btn);
       }
 
       if (isPostDetailPage()) {
@@ -161,10 +165,14 @@ export default defineContentScript({
           if (!actionRow) continue;
           comment.dataset.subtextBtnAttached = 'true';
 
-          const btn = createTriggerPill('Distill branch', (ev) => {
-            const bundle = extractCommentBranch(comment);
-            if (bundle) startJob(bundle, ev.shiftKey);
-          });
+          const btn = createTriggerPill(
+            'Distill branch',
+            (ev) => {
+              const bundle = extractCommentBranch(comment);
+              if (bundle) startJob(bundle, ev.shiftKey);
+            },
+            'credit',
+          );
           actionRow.appendChild(btn);
         }
       }

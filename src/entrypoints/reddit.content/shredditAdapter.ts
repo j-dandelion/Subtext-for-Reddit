@@ -66,35 +66,40 @@ export function findShredditComments(root: ParentNode = document): HTMLElement[]
   return Array.from(root.querySelectorAll<HTMLElement>('shreddit-comment'));
 }
 
+export interface PostTriggerMount {
+  container: HTMLElement;
+  placement: 'action' | 'credit';
+}
+
 /**
  * Locates the horizontal bottom action row of a `<shreddit-post>` (alongside
  * votes, comments, Repost, Award, Share, Save) inside its open Shadow DOM,
  * falling back to an inline flex row in the credit-bar so the Distill button
- * never takes up its own row.
+ * matches the exact height of neighboring pills (`32px` action bar vs `24px` Join pill).
  */
-export function findPostActionBar(post: HTMLElement): HTMLElement | null {
+export function findPostActionBar(post: HTMLElement): PostTriggerMount | null {
   const sr = post.shadowRoot;
   if (sr) {
     // 1. Direct bottom-bar container selectors used by sh.reddit
     const direct = sr.querySelector<HTMLElement>(
       '[data-testid="post-bottom-bar"], .shreddit-post-container [data-testid="action-row"]',
     );
-    if (direct) return direct;
+    if (direct) return { container: direct, placement: 'action' };
 
     // 2. Locate via comments or share button inside the Shadow DOM action strip
     const anchor = sr.querySelector<HTMLElement>(
       'a[data-post-click-location="comments-button"], button[name="comments-action-button"], slot[name="share-button"], faceplate-tracker[noun="share"]',
     );
     if (anchor?.parentElement) {
-      return anchor.parentElement;
+      return { container: anchor.parentElement, placement: 'action' };
     }
   }
 
-  // 3. Fallback: inline flex row inside credit-bar (never as a wrapping block child)
+  // 3. Fallback: inline flex row inside credit-bar (24px height to match Reddit's Join pill)
   const creditBar = post.querySelector<HTMLElement>('[slot="credit-bar"]');
   if (creditBar) {
     const inlineRow = creditBar.querySelector<HTMLElement>('span, .flex');
-    return inlineRow ?? creditBar;
+    return { container: inlineRow ?? creditBar, placement: 'credit' };
   }
 
   return null;

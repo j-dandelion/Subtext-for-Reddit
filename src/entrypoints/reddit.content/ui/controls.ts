@@ -65,8 +65,10 @@ export function createFloatingPill(handlers: {
     .pill {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      padding: 7px 12px;
+      gap: 8px;
+      height: 34px;
+      box-sizing: border-box;
+      padding: 0 6px 0 12px;
       background: var(--st-surface, #161b1f);
       color: var(--st-text, #f2f4f5);
       border: 1px solid var(--st-border, #2e383e);
@@ -74,22 +76,29 @@ export function createFloatingPill(handlers: {
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       font-size: 12px;
+      line-height: 1;
     }
     .dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 9999px;
       background: var(--st-accent, #ff4500);
       flex-shrink: 0;
     }
     .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      box-sizing: border-box;
       background: var(--st-accent, #ff4500);
       color: #fff;
       border: none;
       border-radius: var(--st-radius-control, 9999px);
-      padding: 4px 10px;
-      font-size: 11px;
+      padding: 0 10px;
+      font-size: 11.5px;
       font-weight: 600;
+      line-height: 1;
       cursor: pointer;
     }
     .btn-ghost {
@@ -103,6 +112,7 @@ export function createFloatingPill(handlers: {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      padding-right: 6px;
     }
   `;
 
@@ -175,26 +185,39 @@ export function createFloatingPill(handlers: {
 
 /**
  * Creates a compact trigger pill styled with CSS custom properties (`--st-*`)
- * so it looks consistent whether mounted in Light DOM or inside `<shreddit-post>`'s Shadow DOM.
+ * so it matches its host row's exact height (`24px` in credit-bar next to Join,
+ * `32px` in bottom post/comment action bars).
  */
-export function createTriggerPill(label: string, onClick: (ev: MouseEvent) => void): HTMLButtonElement {
+export function createTriggerPill(
+  label: string,
+  onClick: (ev: MouseEvent) => void,
+  variant: 'credit' | 'action' = 'credit',
+): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'subtext-btn subtext-trigger';
   btn.textContent = label;
+
+  const isAction = variant === 'action';
   btn.style.cssText = [
+    'position: relative',
+    'z-index: 3',
+    'pointer-events: auto',
     'display: inline-flex',
     'align-items: center',
-    'gap: 5px',
-    'height: 28px',
-    'padding: 0 10px',
-    'margin-left: 6px',
+    'justify-content: center',
+    'gap: 4px',
+    'box-sizing: border-box',
+    `height: ${isAction ? '32px' : '24px'}`,
+    `padding: ${isAction ? '0 12px' : '0 9px'}`,
+    'margin: 0 0 0 6px',
+    'vertical-align: middle',
     'background: var(--st-surface-subtle, rgba(255, 255, 255, 0.06))',
     'color: var(--st-text-muted, #8ba2ad)',
     'border: 1px solid var(--st-border, rgba(255, 255, 255, 0.14))',
     'border-radius: var(--st-radius-control, 9999px)',
     'font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-    'font-size: 12px',
+    `font-size: ${isAction ? '12px' : '11.5px'}`,
     'font-weight: 600',
     'line-height: 1',
     'white-space: nowrap',
@@ -210,8 +233,15 @@ export function createTriggerPill(label: string, onClick: (ev: MouseEvent) => vo
     btn.style.color = 'var(--st-text-muted, #8ba2ad)';
     btn.style.borderColor = 'var(--st-border, rgba(255, 255, 255, 0.14))';
   });
+  const blockCardNav = (e: Event) => {
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+  };
+  btn.addEventListener('pointerdown', blockCardNav);
+  btn.addEventListener('mousedown', blockCardNav);
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
+    e.stopImmediatePropagation();
     e.preventDefault();
     onClick(e);
   });
