@@ -78,6 +78,44 @@ export default defineContentScript({
       pill.setIdle(distilledCount, getMode());
     };
 
+    const createSingleItemBundle = (
+      source: ExtractedBundle,
+      itemId: string,
+    ): ExtractedBundle | null => {
+      const targetItem = source.payload.items.find((i) => i.id === itemId);
+      const targetEl = source.targets.get(itemId);
+      if (!targetItem || !targetEl) return null;
+
+      const contextOnly = [...(source.payload.contextOnly ?? [])];
+      if (targetItem.kind !== 'post_title') {
+        const titleItem = source.payload.items.find((i) => i.kind === 'post_title');
+        if (titleItem && !contextOnly.some((c) => c.id === titleItem.id)) {
+          contextOnly.push({
+            id: titleItem.id,
+            kind: titleItem.kind,
+            author: titleItem.author,
+            text: titleItem.text,
+          });
+        }
+      }
+
+      return {
+        payload: {
+          pageType: targetItem.kind === 'comment' ? 'branch' : source.payload.pageType,
+          subreddit: source.payload.subreddit,
+          flair: source.payload.flair,
+          postType: source.payload.postType,
+          score: source.payload.score,
+          age: source.payload.age,
+          domain: source.payload.domain,
+          imageUrl: targetItem.kind === 'comment' ? null : source.payload.imageUrl,
+          contextOnly,
+          items: [targetItem],
+        },
+        targets: new Map([[itemId, targetEl]]),
+      };
+    };
+
     const startJob = (bundle: ExtractedBundle, bypassCache: boolean): void => {
       cancelActiveJob();
       const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -91,24 +129,27 @@ export default defineContentScript({
       activePort = port;
       pill.setProgress(0, bundle.payload.items.length);
 
+      const applyResult = (id: string, text: string): void => {
+        const el = bundle.targets.get(id);
+        if (!el) return;
+        const wasPatched = el.dataset.subtextPatched === 'true';
+        patchDistilledItem(el, id, text, currentTheme, () => {
+          const single = createSingleItemBundle(bundle, id);
+          if (single) startJob(single, true);
+        });
+        if (!wasPatched) distilledCount++;
+      };
+
       port.onMessage.addListener((raw: unknown) => {
         const msg = raw as PortServerMessage;
         if (msg.jobId !== jobId) return;
 
         if (msg.type === 'CACHE_HITS') {
           for (const hit of msg.items) {
-            const el = bundle.targets.get(hit.id);
-            if (el) {
-              patchDistilledItem(el, hit.id, hit.text, currentTheme, () => startJob(bundle, true));
-              distilledCount++;
-            }
+            applyResult(hit.id, hit.text);
           }
         } else if (msg.type === 'ITEM_RESULT') {
-          const el = bundle.targets.get(msg.id);
-          if (el) {
-            patchDistilledItem(el, msg.id, msg.text, currentTheme, () => startJob(bundle, true));
-            distilledCount++;
-          }
+          applyResult(msg.id, msg.text);
         } else if (msg.type === 'BATCH_PROGRESS') {
           pill.setProgress(msg.completed, msg.total);
         } else if (msg.type === 'JOB_DONE') {
