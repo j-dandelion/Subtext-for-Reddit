@@ -105,6 +105,30 @@ export function findPostActionBar(post: HTMLElement): PostTriggerMount | null {
   return null;
 }
 
+/**
+ * Locates the inline metadata header row of a `<shreddit-comment>` (next to the
+ * commenter's username and timestamp) so `Distill branch` sits inline on the same row.
+ */
+export function findCommentHeaderRow(comment: HTMLElement): HTMLElement | null {
+  const metaSlot = comment.querySelector<HTMLElement>(':scope > [slot="commentMeta"]');
+  if (metaSlot) {
+    const timeago = metaSlot.querySelector<HTMLElement>('faceplate-timeago, time');
+    if (timeago?.parentElement) {
+      return timeago.parentElement;
+    }
+    const flexRow = metaSlot.querySelector<HTMLElement>('.flex, span');
+    return flexRow ?? metaSlot;
+  }
+
+  const sr = comment.shadowRoot;
+  if (sr) {
+    const header = sr.querySelector<HTMLElement>('slot[name="commentMeta"]')?.parentElement;
+    if (header) return header;
+  }
+
+  return comment.querySelector<HTMLElement>(':scope > [slot="actionRow"]');
+}
+
 export function extractSinglePost(post: HTMLElement): ExtractedBundle | null {
   const postId = post.getAttribute('id') || `t3_${Math.random().toString(36).slice(2, 8)}`;
   const subreddit = post.getAttribute('subreddit-prefixed-name') || undefined;

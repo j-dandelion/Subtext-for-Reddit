@@ -13,6 +13,7 @@ import {
   extractPostAndComments,
   extractSinglePost,
   extractVisibleFeedPosts,
+  findCommentHeaderRow,
   findPostActionBar,
   findShredditComments,
   findShredditPosts,
@@ -161,8 +162,8 @@ export default defineContentScript({
       if (isPostDetailPage()) {
         for (const comment of findShredditComments(document)) {
           if (comment.dataset.subtextBtnAttached === 'true') continue;
-          const actionRow = comment.querySelector('[slot="actionRow"]');
-          if (!actionRow) continue;
+          const headerRow = findCommentHeaderRow(comment);
+          if (!headerRow) continue;
           comment.dataset.subtextBtnAttached = 'true';
 
           const btn = createTriggerPill(
@@ -173,7 +174,7 @@ export default defineContentScript({
             },
             'credit',
           );
-          actionRow.appendChild(btn);
+          headerRow.appendChild(btn);
         }
       }
     };
