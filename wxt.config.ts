@@ -11,6 +11,12 @@ export default defineConfig({
     short_name: 'Subtext',
     description:
       'On-demand, single-line /r/SUBREDDITNAME-style meta-structural satire for modern Reddit. Bring your own API key.',
+    icons: {
+      16: 'icon/16.png',
+      32: 'icon/32.png',
+      48: 'icon/48.png',
+      128: 'icon/128.png',
+    },
     permissions: ['storage'],
     host_permissions: [
       'https://www.reddit.com/*',

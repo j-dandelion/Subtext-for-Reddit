@@ -177,7 +177,14 @@ export function App() {
         <button
           type="button"
           className="link-btn"
-          onClick={() => void browser.runtime.openOptionsPage()}
+          onClick={() => {
+            void browser.runtime
+              .openOptionsPage()
+              .catch(() =>
+                browser.tabs.create({ url: browser.runtime.getURL('/options.html') }),
+              )
+              .finally(() => window.close());
+          }}
         >
           Options &amp; Themes →
         </button>
