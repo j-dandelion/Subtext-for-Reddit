@@ -25,4 +25,11 @@ describe('Native Stealth Theme Tokens', () => {
     assert.equal(tokens['--st-radius-control'], '2px');
     assert.equal(tokens['--st-surface'], '#FFFFFF');
   });
+
+  it('defaults pillPosition to top-right and preserves custom corner across preset switches', () => {
+    assert.equal(DEFAULT_THEME_SETTINGS.pillPosition, 'top-right');
+    const customCorner = { ...DEFAULT_THEME_SETTINGS, pillPosition: 'bottom-left' as const };
+    const switched = applyPresetToTheme(customCorner, 'terminal-hud');
+    assert.equal(switched.pillPosition, 'bottom-left');
+  });
 });

@@ -94,6 +94,7 @@ export const ACCENT_SWATCHES = [
 export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   preset: 'native-stealth',
   polarity: 'auto',
+  pillPosition: 'top-right',
   accentColor: THEME_PRESETS['native-stealth'].accentColor,
   treatment: THEME_PRESETS['native-stealth'].treatment,
   fontFamily: THEME_PRESETS['native-stealth'].fontFamily,

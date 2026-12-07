@@ -66,6 +66,40 @@ export function findShredditComments(root: ParentNode = document): HTMLElement[]
   return Array.from(root.querySelectorAll<HTMLElement>('shreddit-comment'));
 }
 
+/**
+ * Locates the horizontal bottom action row of a `<shreddit-post>` (alongside
+ * votes, comments, Repost, Award, Share, Save) inside its open Shadow DOM,
+ * falling back to an inline flex row in the credit-bar so the Distill button
+ * never takes up its own row.
+ */
+export function findPostActionBar(post: HTMLElement): HTMLElement | null {
+  const sr = post.shadowRoot;
+  if (sr) {
+    // 1. Direct bottom-bar container selectors used by sh.reddit
+    const direct = sr.querySelector<HTMLElement>(
+      '[data-testid="post-bottom-bar"], .shreddit-post-container [data-testid="action-row"]',
+    );
+    if (direct) return direct;
+
+    // 2. Locate via comments or share button inside the Shadow DOM action strip
+    const anchor = sr.querySelector<HTMLElement>(
+      'a[data-post-click-location="comments-button"], button[name="comments-action-button"], slot[name="share-button"], faceplate-tracker[noun="share"]',
+    );
+    if (anchor?.parentElement) {
+      return anchor.parentElement;
+    }
+  }
+
+  // 3. Fallback: inline flex row inside credit-bar (never as a wrapping block child)
+  const creditBar = post.querySelector<HTMLElement>('[slot="credit-bar"]');
+  if (creditBar) {
+    const inlineRow = creditBar.querySelector<HTMLElement>('span, .flex');
+    return inlineRow ?? creditBar;
+  }
+
+  return null;
+}
+
 export function extractSinglePost(post: HTMLElement): ExtractedBundle | null {
   const postId = post.getAttribute('id') || `t3_${Math.random().toString(36).slice(2, 8)}`;
   const subreddit = post.getAttribute('subreddit-prefixed-name') || undefined;

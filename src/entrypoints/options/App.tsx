@@ -20,6 +20,7 @@ import type {
   DistillFontFamily,
   DistillTreatment,
   InlineBadgeMode,
+  PillPosition,
   PolarityMode,
   ThemeSettings,
 } from '../../theme/types';
@@ -150,6 +151,32 @@ export function App() {
                     type="button"
                     className={`choice-btn ${t.polarity === val ? 'active' : ''}`}
                     onClick={() => patchTheme({ polarity: val }, false)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="field">
+              <span className="field-label">Overlay Pill Position</span>
+              <span className="field-hint">
+                Where the floating status &amp; Original/Distilled toggle sits on Reddit pages.
+              </span>
+              <div className="btn-row">
+                {(
+                  [
+                    ['top-right', 'Top Right (Default)'],
+                    ['top-left', 'Top Left'],
+                    ['bottom-right', 'Bottom Right'],
+                    ['bottom-left', 'Bottom Left'],
+                  ] as [PillPosition, string][]
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className={`choice-btn ${t.pillPosition === val ? 'active' : ''}`}
+                    onClick={() => patchTheme({ pillPosition: val }, false)}
                   >
                     {label}
                   </button>

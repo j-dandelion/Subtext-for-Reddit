@@ -13,6 +13,7 @@ import {
   extractPostAndComments,
   extractSinglePost,
   extractVisibleFeedPosts,
+  findPostActionBar,
   findShredditComments,
   findShredditPosts,
   isPostDetailPage,
@@ -44,6 +45,7 @@ export default defineContentScript({
     syncTheme();
 
     const pill = createFloatingPill({
+      initialPosition: currentTheme.pillPosition,
       onToggleGlobal: () => toggleGlobalMode(),
       onCancel: () => cancelActiveJob(),
       onDistillVisible: () => {
@@ -134,12 +136,12 @@ export default defineContentScript({
       });
     };
 
-    // Attach unobtrusive manual trigger buttons to posts and comments
+    // Attach unobtrusive manual trigger buttons inline in the post & comment action bars
     const attachTriggers = (): void => {
       for (const post of findShredditPosts(document)) {
         if (post.dataset.subtextBtnAttached === 'true') continue;
-        const header = post.querySelector('[slot="credit-bar"]') ?? post.querySelector('[slot="title"]');
-        if (!header) continue;
+        const actionBar = findPostActionBar(post);
+        if (!actionBar) continue;
         post.dataset.subtextBtnAttached = 'true';
 
         const label = isPostDetailPage() ? 'Distill thread' : 'Distill';
@@ -149,7 +151,7 @@ export default defineContentScript({
             : extractSinglePost(post);
           if (bundle) startJob(bundle, ev.shiftKey);
         });
-        header.appendChild(btn);
+        actionBar.appendChild(btn);
       }
 
       if (isPostDetailPage()) {
@@ -176,6 +178,7 @@ export default defineContentScript({
     const unsubscribeTheme = onThemeSettingsChanged((nextTheme) => {
       currentTheme = nextTheme;
       syncTheme();
+      pill.setPosition(nextTheme.pillPosition);
     });
 
     const polarityObserver = new MutationObserver(() => {

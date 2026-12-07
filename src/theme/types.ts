@@ -19,9 +19,12 @@ export type InlineBadgeMode = 'full' | 'compact' | 'icon';
 
 export type CornerStyle = 'pill' | 'rounded' | 'sharp';
 
+export type PillPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+
 export interface ThemeSettings {
   preset: ThemePresetId;
   polarity: PolarityMode;
+  pillPosition: PillPosition;
   accentColor: string;
   treatment: DistillTreatment;
   fontFamily: DistillFontFamily;
@@ -33,7 +36,8 @@ export interface ThemeSettings {
   customCss: string;
 }
 
-export interface ThemePresetDefinition extends Omit<ThemeSettings, 'preset' | 'polarity' | 'customCss'> {
+export interface ThemePresetDefinition
+  extends Omit<ThemeSettings, 'preset' | 'polarity' | 'pillPosition' | 'customCss'> {
   id: BuiltinPresetId;
   label: string;
   description: string;

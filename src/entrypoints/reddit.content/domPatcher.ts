@@ -36,6 +36,12 @@ export function ensureBaseStylesheet(): void {
       transition: opacity 0.15s ease;
     }
 
+    .subtext-node[data-subtext-slot="title"] {
+      font-size: 1.2rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
     html[data-subtext-treatment="bar"] .subtext-node {
       background: var(--st-accent-bg, rgba(255, 69, 0, 0.08));
       border-left: 2.5px solid var(--st-accent, #ff4500);
@@ -132,6 +138,19 @@ export function ensureBaseStylesheet(): void {
 }
 
 /**
+ * Mirrors any named Web Component `slot` attribute (e.g. `slot="title"`, `slot="text-body"`,
+ * `slot="comment"`) from the original Reddit element onto our sibling node so `<shreddit-post>`
+ * and `<shreddit-comment>` project it into the exact same slot rather than the default body slot.
+ */
+function mirrorSlotAttribute(sourceEl: HTMLElement, destEl: HTMLElement): void {
+  const slotName = sourceEl.getAttribute('slot');
+  if (slotName) {
+    destEl.setAttribute('slot', slotName);
+    destEl.dataset.subtextSlot = slotName;
+  }
+}
+
+/**
  * Marks a target Reddit node as pending distillation without hiding original text yet.
  */
 export function markPending(targetEl: HTMLElement, id: string): void {
@@ -140,6 +159,7 @@ export function markPending(targetEl: HTMLElement, id: string): void {
     node = document.createElement('div');
     node.className = 'subtext-node';
     node.dataset.subtextId = id;
+    mirrorSlotAttribute(targetEl, node);
     targetEl.insertAdjacentElement('afterend', node);
   }
   node.textContent = '';
@@ -171,6 +191,7 @@ export function patchDistilledItem(
     node.dataset.subtextId = id;
     targetEl.insertAdjacentElement('afterend', node);
   }
+  mirrorSlotAttribute(targetEl, node);
 
   delete node.dataset.subtextItemState;
   node.textContent = '';
@@ -226,6 +247,7 @@ export function patchDistilledItem(
   if (!returnWrap || !returnWrap.classList.contains('subtext-peek-return')) {
     returnWrap = document.createElement('div');
     returnWrap.className = 'subtext-peek-return';
+    mirrorSlotAttribute(targetEl, returnWrap);
     const returnBtn = document.createElement('button');
     returnBtn.type = 'button';
     returnBtn.className = 'subtext-btn';
