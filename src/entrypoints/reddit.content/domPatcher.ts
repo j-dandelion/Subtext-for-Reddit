@@ -105,20 +105,32 @@ export function ensureBaseStylesheet(): void {
       position: relative;
       z-index: 3;
       pointer-events: auto;
-      display: inline-flex;
+      appearance: none;
+      -webkit-appearance: none;
+      display: inline-flex !important;
       align-items: center;
       justify-content: center;
       height: 22px;
+      min-height: 22px;
       box-sizing: border-box;
+      margin: 0 !important;
       background: var(--st-surface-subtle, #1d2429);
       color: var(--st-text-muted, #8ba2ad);
       border: 1px solid var(--st-border, #2e383e);
       border-radius: var(--st-radius-control, 9999px);
-      padding: 0 8px;
+      padding: 0 9px !important;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       font-size: 11px;
-      line-height: 1;
-      font-family: inherit;
+      font-weight: 600;
+      line-height: normal !important;
+      vertical-align: middle;
       cursor: pointer;
+    }
+
+    .subtext-btn-icon {
+      width: 22px;
+      padding: 0 !important;
+      font-size: 12px;
     }
 
     .subtext-btn:hover {
@@ -237,7 +249,7 @@ export function patchDistilledItem(
 
   const peekBtn = document.createElement('button');
   peekBtn.type = 'button';
-  peekBtn.className = 'subtext-btn';
+  peekBtn.className = theme.badgeMode === 'icon' ? 'subtext-btn subtext-btn-icon' : 'subtext-btn';
   peekBtn.textContent = theme.badgeMode === 'icon' ? '↺' : 'Original';
   peekBtn.title = 'Peek original text';
   peekBtn.addEventListener('click', (e) => {
@@ -248,7 +260,7 @@ export function patchDistilledItem(
 
   const retryBtn = document.createElement('button');
   retryBtn.type = 'button';
-  retryBtn.className = 'subtext-btn';
+  retryBtn.className = 'subtext-btn subtext-btn-icon';
   retryBtn.textContent = '↻';
   retryBtn.title = 'Re-distill (bypass cache)';
   retryBtn.addEventListener('click', (e) => {
