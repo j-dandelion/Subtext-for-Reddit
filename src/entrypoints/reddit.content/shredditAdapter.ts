@@ -12,26 +12,40 @@ export interface ExtractedBundle {
 }
 
 const DELETED_RE = /^\s*\[(deleted|removed)\]\s*$/i;
+const NOT_SUBTEXT = ':not(.subtext-node):not(.subtext-peek-return)';
+let fallbackUidCounter = 1;
+
+function getStableThingId(el: HTMLElement, prefix: 't3' | 't1'): string {
+  const native =
+    el.getAttribute('thingid') ||
+    el.getAttribute('id') ||
+    el.getAttribute('data-thingid');
+  if (native) return native;
+  if (!el.dataset.subtextUid) {
+    el.dataset.subtextUid = `${prefix}_uid_${fallbackUidCounter++}`;
+  }
+  return el.dataset.subtextUid;
+}
 
 function getPostTitleElement(post: HTMLElement): HTMLElement | null {
   return (
-    post.querySelector<HTMLElement>('[slot="title"]') ??
-    post.querySelector<HTMLElement>('h1[id^="post-title-"]') ??
-    post.querySelector<HTMLElement>('a[slot="title"]')
+    post.querySelector<HTMLElement>(`[slot="title"]${NOT_SUBTEXT}`) ??
+    post.querySelector<HTMLElement>(`h1[id^="post-title-"]${NOT_SUBTEXT}`) ??
+    post.querySelector<HTMLElement>(`a[slot="title"]${NOT_SUBTEXT}`)
   );
 }
 
 function getPostBodyElement(post: HTMLElement): HTMLElement | null {
   return (
-    post.querySelector<HTMLElement>('[slot="text-body"]') ??
-    post.querySelector<HTMLElement>('[data-click-id="text"]')
+    post.querySelector<HTMLElement>(`[slot="text-body"]${NOT_SUBTEXT}`) ??
+    post.querySelector<HTMLElement>(`[data-click-id="text"]${NOT_SUBTEXT}`)
   );
 }
 
 function getCommentBodyElement(comment: HTMLElement): HTMLElement | null {
   return (
-    comment.querySelector<HTMLElement>(':scope > [slot="comment"]') ??
-    comment.querySelector<HTMLElement>('[slot="comment"]')
+    comment.querySelector<HTMLElement>(`:scope > [slot="comment"]${NOT_SUBTEXT}`) ??
+    comment.querySelector<HTMLElement>(`[slot="comment"]${NOT_SUBTEXT}`)
   );
 }
 
@@ -130,9 +144,8 @@ export function findCommentHeaderRow(comment: HTMLElement): HTMLElement | null {
 }
 
 export function extractSinglePost(post: HTMLElement): ExtractedBundle | null {
-  const postId = post.getAttribute('id') || `t3_${Math.random().toString(36).slice(2, 8)}`;
+  const postId = getStableThingId(post, 't3');
   const subreddit = post.getAttribute('subreddit-prefixed-name') || undefined;
-  const authorRaw = post.getAttribute('author') || 'OP';
   const score = post.getAttribute('score') ?? undefined;
   const postType = post.getAttribute('post-type') ?? 'text';
   const domain = post.getAttribute('domain') ?? null;
@@ -221,7 +234,9 @@ export function extractPostAndComments(
     const role = detectCommentRole(comment, opAuthor);
     if (role === 'AutoMod' && !includeAutoMod) continue;
 
-    const thingId = comment.getAttribute('thingid') || `t1_${added}`;
+    const thingId = getStableThingId(comment, 't1');
+    if (postBundle.targets.has(thingId)) continue;
+
     const parentId = comment.getAttribute('parentid') ?? undefined;
     const depth = Number(comment.getAttribute('depth') ?? 0);
     const rawAuthor = comment.getAttribute('author') ?? '';
@@ -258,7 +273,7 @@ export function extractCommentBranch(
     const title = post.getAttribute('post-title') || getPostTitleElement(post)?.textContent?.trim();
     if (title) {
       contextOnly.push({
-        id: `${post.getAttribute('id') || 't3_post'}:title`,
+        id: `${getStableThingId(post, 't3')}:title`,
         kind: 'post_title',
         author: 'OP',
         text: title,
@@ -281,7 +296,9 @@ export function extractCommentBranch(
     const role = detectCommentRole(comment, opAuthor);
     if (role === 'AutoMod' && !includeAutoMod) continue;
 
-    const thingId = comment.getAttribute('thingid') || `t1_b_${items.length}`;
+    const thingId = getStableThingId(comment, 't1');
+    if (targets.has(thingId)) continue;
+
     targets.set(thingId, bodyEl);
     items.push({
       id: thingId,
@@ -321,11 +338,13 @@ export function extractVisibleFeedPosts(maxFeedBatch = 20): ExtractedBundle | nu
     const rect = post.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) continue;
 
-    const postId = post.getAttribute('id') || `t3_f_${items.length}`;
+    const postId = getStableThingId(post, 't3');
     const titleText = (titleEl.textContent || post.getAttribute('post-title') || '').trim();
     if (!titleText) continue;
 
     const id = `${postId}:title`;
+    if (targets.has(id)) continue;
+
     targets.set(id, titleEl);
     items.push({
       id,

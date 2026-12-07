@@ -181,17 +181,35 @@ function mirrorSlotAttribute(sourceEl: HTMLElement, destEl: HTMLElement): void {
 }
 
 /**
- * Marks a target Reddit node as pending distillation without hiding original text yet.
+ * Finds or creates the single `.subtext-node` sibling immediately after `targetEl`,
+ * removing any stray duplicate `.subtext-node` siblings if present.
  */
-export function markPending(targetEl: HTMLElement, id: string): void {
+function getOrCreateSubtextNode(targetEl: HTMLElement, id: string): HTMLElement {
   let node = targetEl.nextElementSibling as HTMLElement | null;
-  if (!node || !node.classList.contains('subtext-node') || node.dataset.subtextId !== id) {
+  if (!node || !node.classList.contains('subtext-node')) {
     node = document.createElement('div');
     node.className = 'subtext-node';
-    node.dataset.subtextId = id;
-    mirrorSlotAttribute(targetEl, node);
     targetEl.insertAdjacentElement('afterend', node);
   }
+  node.dataset.subtextId = id;
+  mirrorSlotAttribute(targetEl, node);
+
+  // Defensive cleanup: remove any accidental extra `.subtext-node` siblings right after `node`
+  let cursor = node.nextElementSibling as HTMLElement | null;
+  while (cursor && cursor.classList.contains('subtext-node')) {
+    const toRemove = cursor;
+    cursor = cursor.nextElementSibling as HTMLElement | null;
+    toRemove.remove();
+  }
+  return node;
+}
+
+/**
+ * Marks a target Reddit node as pending distillation without duplicating `.subtext-node`.
+ */
+export function markPending(targetEl: HTMLElement, id: string): void {
+  const node = getOrCreateSubtextNode(targetEl, id);
+  node.dataset.subtextPending = 'true';
   node.textContent = '';
   const shimmer = document.createElement('div');
   shimmer.className = 'subtext-pending-bar';
@@ -214,15 +232,8 @@ export function patchDistilledItem(
   targetEl.dataset.subtextPatched = 'true';
   delete targetEl.dataset.subtextPeek;
 
-  let node = targetEl.nextElementSibling as HTMLElement | null;
-  if (!node || !node.classList.contains('subtext-node') || node.dataset.subtextId !== id) {
-    node = document.createElement('div');
-    node.className = 'subtext-node';
-    node.dataset.subtextId = id;
-    targetEl.insertAdjacentElement('afterend', node);
-  }
-  mirrorSlotAttribute(targetEl, node);
-
+  const node = getOrCreateSubtextNode(targetEl, id);
+  delete node.dataset.subtextPending;
   delete node.dataset.subtextItemState;
   node.textContent = '';
 
@@ -255,7 +266,7 @@ export function patchDistilledItem(
   peekBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     targetEl.dataset.subtextPeek = 'original';
-    node!.dataset.subtextItemState = 'original';
+    node.dataset.subtextItemState = 'original';
   });
 
   const retryBtn = document.createElement('button');
@@ -285,16 +296,18 @@ export function patchDistilledItem(
     returnBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       delete targetEl.dataset.subtextPeek;
-      delete node!.dataset.subtextItemState;
+      delete node.dataset.subtextItemState;
     });
     returnWrap.appendChild(returnBtn);
     node.insertAdjacentElement('afterend', returnWrap);
   }
 }
 
-export function revertPending(targetEl: HTMLElement, id: string): void {
+export function revertPending(targetEl: HTMLElement, _id: string): void {
   const node = targetEl.nextElementSibling as HTMLElement | null;
-  if (node && node.classList.contains('subtext-node') && node.dataset.subtextId === id && !targetEl.dataset.subtextPatched) {
+  if (node && node.classList.contains('subtext-node') && node.dataset.subtextPending === 'true') {
     node.remove();
+    delete targetEl.dataset.subtextHidden;
+    delete targetEl.dataset.subtextPatched;
   }
 }
