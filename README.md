@@ -2,13 +2,13 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/banner-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="./docs/assets/banner-light.svg" />
-    <img alt="Subtext for Reddit — Native-stealth, themable meta-structural satire for modern Reddit" src="./docs/assets/banner-dark.svg" width="860" />
+    <img alt="Subtext for Reddit — Boil posts and comments down to their essence" src="./docs/assets/banner-dark.svg" width="860" />
   </picture>
 </p>
 
 <p align="center">
-  <strong>On-demand, non-all-caps <code>/r/SUBREDDITNAME</code>-style meta-structural satire for modern Reddit.</strong><br />
-  Bring your own LLM API key. Non-destructive by design. Natively stealth, infinitely themable.
+  <strong>On-demand, <code>/r/SUBREDDITNAME</code>-style meta satire for modern Reddit.</strong><br />
+  Bring your own API key. Non-destructive by design, completely themable.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 ## What It Does
 
-**Subtext for Reddit** transforms verbose Reddit post titles, post bodies, and comment threads on `www.reddit.com` and `sh.reddit.com` into ultra-terse, single-line meta-structural descriptions of the trope, subtext, or rhetorical move being made:
+**Subtext for Reddit** transforms verbose Reddit post titles, post bodies, and comment threads on `www.reddit.com` and `sh.reddit.com` into ultra-terse, single-line meta descriptions of the trope, subtext, or rhetorical move being made:
 
 | Unit | Original Reddit Text | Subtext Distilled Output |
 | :--- | :--- | :--- |
@@ -44,9 +44,9 @@
 
 ---
 
-## Native Stealth by Default, Themable Everywhere
+## Themable Everywhere
 
-Subtext ships in **Native Stealth** mode—blending seamlessly into `sh.reddit.com`'s dark/light palette and pill geometry with a crisp left accent bar—while letting you customize every visual layer via `--st-*` CSS custom properties:
+Subtext blends seamlessly into Reddit's default theme, while letting you customize every visual layer:
 
 | Preset | Character | Default Accent | Typography |
 | :--- | :--- | :--- | :--- |

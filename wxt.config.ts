@@ -10,7 +10,7 @@ export default defineConfig({
     name: 'Subtext for Reddit',
     short_name: 'Subtext',
     description:
-      'On-demand, single-line /r/SUBREDDITNAME-style meta-structural satire for modern Reddit. Bring your own API key.',
+      'Boil posts and comments down to their essence. On-demand, /r/SUBREDDITNAME-style meta satire for modern Reddit. Bring your own API key.',
     icons: {
       16: 'icon/16.png',
       32: 'icon/32.png',

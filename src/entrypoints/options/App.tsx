@@ -68,7 +68,7 @@ export function App() {
           <span className="opt-mark">S</span>
           <div>
             <div className="opt-title">Subtext for Reddit</div>
-            <div className="opt-sub">Local BYOK settings &amp; live Native Stealth theme studio</div>
+            <div className="opt-sub">Local BYOK settings &amp; live theme studio</div>
           </div>
         </div>
 

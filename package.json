@@ -2,7 +2,7 @@
   "name": "subtext-for-reddit",
   "version": "0.1.0",
   "private": true,
-  "description": "On-demand, non-all-caps /r/SUBREDDITNAME-style meta-structural satire for modern Reddit (BYOK).",
+  "description": "Boil posts and comments down to their essence. On-demand, /r/SUBREDDITNAME-style meta satire for modern Reddit (BYOK).",
   "type": "module",
   "scripts": {
     "dev": "wxt",

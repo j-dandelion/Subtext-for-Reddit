@@ -81,7 +81,7 @@ export function buildUserPrompt(
   }));
 
   const instructions = [
-    'Distill EVERY item in "targets" into one punchy /r/SUBREDDITNAME-style meta-structural sentence (normal sentence case).',
+    'Distill EVERY item in "targets" into one punchy /r/SUBREDDITNAME-style meta sentence (normal sentence case).',
     contextOnly.length > 0
       ? 'Use "context_only" strictly for background understanding—DO NOT emit output lines for context_only IDs.'
       : null,
