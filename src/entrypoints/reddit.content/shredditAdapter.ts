@@ -1,0 +1,290 @@
+import { createAuthorAliaser } from '../../llm/promptBuilder';
+import type { ContextStub, DistillItem, PagePayload } from '../../llm/types';
+
+export interface ExtractedTarget {
+  item: DistillItem;
+  domElement: HTMLElement;
+}
+
+export interface ExtractedBundle {
+  payload: PagePayload;
+  targets: Map<string, HTMLElement>;
+}
+
+const DELETED_RE = /^\s*\[(deleted|removed)\]\s*$/i;
+
+function getPostTitleElement(post: HTMLElement): HTMLElement | null {
+  return (
+    post.querySelector<HTMLElement>('[slot="title"]') ??
+    post.querySelector<HTMLElement>('h1[id^="post-title-"]') ??
+    post.querySelector<HTMLElement>('a[slot="title"]')
+  );
+}
+
+function getPostBodyElement(post: HTMLElement): HTMLElement | null {
+  return (
+    post.querySelector<HTMLElement>('[slot="text-body"]') ??
+    post.querySelector<HTMLElement>('[data-click-id="text"]')
+  );
+}
+
+function getCommentBodyElement(comment: HTMLElement): HTMLElement | null {
+  return (
+    comment.querySelector<HTMLElement>(':scope > [slot="comment"]') ??
+    comment.querySelector<HTMLElement>('[slot="comment"]')
+  );
+}
+
+function getPostImageUrl(post: HTMLElement): string | null {
+  const img =
+    post.querySelector<HTMLImageElement>('img#post-image') ??
+    post.querySelector<HTMLImageElement>('[slot="post-media-container"] img') ??
+    post.querySelector<HTMLImageElement>('img[src*="redd.it"]');
+  return img?.currentSrc || img?.src || null;
+}
+
+function detectCommentRole(comment: HTMLElement, opAuthor?: string): 'OP' | 'MOD' | 'AutoMod' | null {
+  const author = (comment.getAttribute('author') ?? '').trim();
+  if (author.toLowerCase() === 'automoderator') return 'AutoMod';
+  if (comment.hasAttribute('is-op') || (opAuthor && author.toLowerCase() === opAuthor.toLowerCase())) {
+    return 'OP';
+  }
+  const flairText = comment.getAttribute('author-flair') ?? '';
+  if (comment.hasAttribute('is-mod') || /\bmod\b/i.test(flairText)) return 'MOD';
+  return null;
+}
+
+export function isPostDetailPage(pathname: string = window.location.pathname): boolean {
+  return /\/r\/[^/]+\/comments\/[^/]+/.test(pathname);
+}
+
+export function findShredditPosts(root: ParentNode = document): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>('shreddit-post'));
+}
+
+export function findShredditComments(root: ParentNode = document): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>('shreddit-comment'));
+}
+
+export function extractSinglePost(post: HTMLElement): ExtractedBundle | null {
+  const postId = post.getAttribute('id') || `t3_${Math.random().toString(36).slice(2, 8)}`;
+  const subreddit = post.getAttribute('subreddit-prefixed-name') || undefined;
+  const authorRaw = post.getAttribute('author') || 'OP';
+  const score = post.getAttribute('score') ?? undefined;
+  const postType = post.getAttribute('post-type') ?? 'text';
+  const domain = post.getAttribute('domain') ?? null;
+  const flair = post.querySelector('shreddit-post-flair')?.textContent?.trim() ?? null;
+
+  const targets = new Map<string, HTMLElement>();
+  const items: DistillItem[] = [];
+
+  const titleEl = getPostTitleElement(post);
+  const titleText = (titleEl?.textContent || post.getAttribute('post-title') || '').trim();
+  if (titleEl && titleText) {
+    const id = `${postId}:title`;
+    targets.set(id, titleEl);
+    items.push({
+      id,
+      kind: 'post_title',
+      author: 'OP',
+      role: 'OP',
+      subreddit,
+      flair,
+      score,
+      postType,
+      domain,
+      text: titleText,
+    });
+  }
+
+  const bodyEl = getPostBodyElement(post);
+  const bodyText = bodyEl?.textContent?.trim() ?? '';
+  if (bodyEl && bodyText && !DELETED_RE.test(bodyText)) {
+    const id = `${postId}:body`;
+    targets.set(id, bodyEl);
+    items.push({
+      id,
+      kind: 'post_body',
+      parentId: postId,
+      author: 'OP',
+      role: 'OP',
+      subreddit,
+      text: bodyText,
+    });
+  }
+
+  if (items.length === 0) return null;
+
+  return {
+    payload: {
+      pageType: 'post',
+      subreddit,
+      flair,
+      postType,
+      score,
+      domain,
+      imageUrl: getPostImageUrl(post),
+      items,
+    },
+    targets,
+  };
+}
+
+export function extractPostAndComments(
+  maxComments = 50,
+  includeAutoMod = true,
+): ExtractedBundle | null {
+  const post = document.querySelector<HTMLElement>('shreddit-post');
+  if (!post) return null;
+
+  const postBundle = extractSinglePost(post);
+  if (!postBundle) return null;
+
+  const opAuthor = post.getAttribute('author') ?? undefined;
+  const aliasAuthor = createAuthorAliaser(opAuthor);
+
+  const comments = findShredditComments(document);
+  let added = 0;
+
+  for (const comment of comments) {
+    if (added >= maxComments) break;
+    // Skip collapsed comments so users don't spend tokens on hidden threads
+    if (comment.hasAttribute('collapsed')) continue;
+
+    const bodyEl = getCommentBodyElement(comment);
+    const text = bodyEl?.textContent?.trim() ?? '';
+    if (!bodyEl || !text || DELETED_RE.test(text)) continue;
+
+    const role = detectCommentRole(comment, opAuthor);
+    if (role === 'AutoMod' && !includeAutoMod) continue;
+
+    const thingId = comment.getAttribute('thingid') || `t1_${added}`;
+    const parentId = comment.getAttribute('parentid') ?? undefined;
+    const depth = Number(comment.getAttribute('depth') ?? 0);
+    const rawAuthor = comment.getAttribute('author') ?? '';
+    const score = comment.getAttribute('score') ?? undefined;
+
+    postBundle.targets.set(thingId, bodyEl);
+    postBundle.payload.items.push({
+      id: thingId,
+      kind: 'comment',
+      parentId,
+      depth,
+      author: aliasAuthor(rawAuthor, role),
+      role,
+      score,
+      text,
+    });
+    added++;
+  }
+
+  return postBundle;
+}
+
+export function extractCommentBranch(
+  rootComment: HTMLElement,
+  maxItems = 30,
+  includeAutoMod = true,
+): ExtractedBundle | null {
+  const post = document.querySelector<HTMLElement>('shreddit-post');
+  const opAuthor = post?.getAttribute('author') ?? undefined;
+  const aliasAuthor = createAuthorAliaser(opAuthor);
+
+  const contextOnly: ContextStub[] = [];
+  if (post) {
+    const title = post.getAttribute('post-title') || getPostTitleElement(post)?.textContent?.trim();
+    if (title) {
+      contextOnly.push({
+        id: `${post.getAttribute('id') || 't3_post'}:title`,
+        kind: 'post_title',
+        author: 'OP',
+        text: title,
+      });
+    }
+  }
+
+  const branchComments = [rootComment, ...findShredditComments(rootComment)];
+  const targets = new Map<string, HTMLElement>();
+  const items: DistillItem[] = [];
+
+  for (const comment of branchComments) {
+    if (items.length >= maxItems) break;
+    if (comment !== rootComment && comment.hasAttribute('collapsed')) continue;
+
+    const bodyEl = getCommentBodyElement(comment);
+    const text = bodyEl?.textContent?.trim() ?? '';
+    if (!bodyEl || !text || DELETED_RE.test(text)) continue;
+
+    const role = detectCommentRole(comment, opAuthor);
+    if (role === 'AutoMod' && !includeAutoMod) continue;
+
+    const thingId = comment.getAttribute('thingid') || `t1_b_${items.length}`;
+    targets.set(thingId, bodyEl);
+    items.push({
+      id: thingId,
+      kind: 'comment',
+      parentId: comment.getAttribute('parentid') ?? undefined,
+      depth: Number(comment.getAttribute('depth') ?? 0),
+      author: aliasAuthor(comment.getAttribute('author') ?? '', role),
+      role,
+      score: comment.getAttribute('score') ?? undefined,
+      text,
+    });
+  }
+
+  if (items.length === 0) return null;
+
+  return {
+    payload: {
+      pageType: 'branch',
+      subreddit: post?.getAttribute('subreddit-prefixed-name') ?? undefined,
+      contextOnly,
+      items,
+    },
+    targets,
+  };
+}
+
+export function extractVisibleFeedPosts(maxFeedBatch = 20): ExtractedBundle | null {
+  const posts = findShredditPosts(document);
+  const targets = new Map<string, HTMLElement>();
+  const items: DistillItem[] = [];
+
+  for (const post of posts) {
+    if (items.length >= maxFeedBatch) break;
+    const titleEl = getPostTitleElement(post);
+    if (!titleEl || titleEl.dataset.subtextPatched === 'true') continue;
+
+    const rect = post.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) continue;
+
+    const postId = post.getAttribute('id') || `t3_f_${items.length}`;
+    const titleText = (titleEl.textContent || post.getAttribute('post-title') || '').trim();
+    if (!titleText) continue;
+
+    const id = `${postId}:title`;
+    targets.set(id, titleEl);
+    items.push({
+      id,
+      kind: 'post_title',
+      author: 'OP',
+      role: 'OP',
+      subreddit: post.getAttribute('subreddit-prefixed-name') ?? undefined,
+      flair: post.querySelector('shreddit-post-flair')?.textContent?.trim() ?? null,
+      score: post.getAttribute('score') ?? undefined,
+      postType: post.getAttribute('post-type') ?? 'text',
+      domain: post.getAttribute('domain') ?? null,
+      text: titleText,
+    });
+  }
+
+  if (items.length === 0) return null;
+
+  return {
+    payload: {
+      pageType: 'feed',
+      items,
+    },
+    targets,
+  };
+}

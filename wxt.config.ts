@@ -1,0 +1,41 @@
+import { defineConfig } from 'wxt';
+
+export default defineConfig({
+  srcDir: 'src',
+  modules: ['@wxt-dev/module-react'],
+  manifest: {
+    name: 'Subtext for Reddit',
+    short_name: 'Subtext',
+    description:
+      'On-demand, single-line /r/SUBREDDITNAME-style meta-structural satire for modern Reddit. Bring your own API key.',
+    permissions: ['storage'],
+    host_permissions: [
+      'https://www.reddit.com/*',
+      'https://sh.reddit.com/*',
+      'https://i.redd.it/*',
+      'https://preview.redd.it/*',
+      'https://api.openai.com/*',
+      'https://api.anthropic.com/*',
+      'https://generativelanguage.googleapis.com/*',
+    ],
+    optional_host_permissions: [
+      'https://*/*',
+      'http://localhost/*',
+      'http://127.0.0.1/*',
+    ],
+    commands: {
+      'toggle-distilled': {
+        suggested_key: {
+          default: 'Alt+Shift+D',
+        },
+        description: 'Toggle all distilled items on the current Reddit tab between Distilled and Original',
+      },
+    },
+    browser_specific_settings: {
+      gecko: {
+        id: 'subtext-for-reddit@local.dev',
+        strict_min_version: '121.0',
+      },
+    },
+  },
+});

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 235" width="860" height="235" role="img" aria-label="Subtext for Reddit — Native Stealth dark banner">
+  <defs>
+    <linearGradient id="st-dark-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E1217" />
+      <stop offset="100%" stop-color="#161C24" />
+    </linearGradient>
+    <linearGradient id="st-dark-accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FF4500" />
+      <stop offset="100%" stop-color="#FF7A1A" />
+    </linearGradient>
+  </defs>
+  <rect width="860" height="235" rx="14" fill="url(#st-dark-bg)" stroke="#2B343D" stroke-width="1.5" />
+  <circle cx="770" cy="118" r="120" fill="#FF4500" opacity="0.08" />
+
+  <!-- Brand Mark -->
+  <g transform="translate(42,36)">
+    <rect width="46" height="46" rx="12" fill="url(#st-dark-accent)" />
+    <rect x="11" y="13" width="24" height="3.5" rx="1.75" fill="#FFFFFF" opacity="0.42" />
+    <rect x="11" y="21" width="17" height="3.5" rx="1.75" fill="#FFFFFF" opacity="0.42" />
+    <rect x="11" y="29" width="24" height="4" rx="2" fill="#FFFFFF" />
+    <text x="62" y="24" fill="#F0F6FC" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="31" font-weight="700" letter-spacing="-0.8">subtext</text>
+    <text x="182" y="24" fill="#8B949E" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="500">for Reddit</text>
+    <text x="62" y="45" fill="#8B949E" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">Native-stealth, themable meta-structural satire for modern Reddit</text>
+  </g>
+
+  <!-- Themeable Palette Dots -->
+  <g transform="translate(658,44)">
+    <text x="0" y="12" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.4">THEMABLE · 6 PRESETS</text>
+    <circle cx="10" cy="29" r="6" fill="#FF4500" />
+    <circle cx="30" cy="29" r="6" fill="#C8322B" />
+    <circle cx="50" cy="29" r="6" fill="#10B981" />
+    <circle cx="70" cy="29" r="6" fill="#818CF8" />
+    <circle cx="90" cy="29" r="6" fill="#EAB308" />
+    <circle cx="110" cy="29" r="6" fill="#64748B" />
+  </g>
+
+  <!-- Before -> After Strip -->
+  <g transform="translate(42,116)">
+    <rect width="342" height="78" rx="10" fill="#141920" stroke="#2B343D" />
+    <text x="16" y="21" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">r/AmItheAsshole · 482 words</text>
+    <rect x="16" y="32" width="265" height="6.5" rx="3" fill="#303943" />
+    <rect x="16" y="45" width="305" height="6.5" rx="3" fill="#303943" />
+    <rect x="16" y="58" width="210" height="6.5" rx="3" fill="#303943" />
+
+    <path d="M362 39 L396 39 M388 32 L396 39 L388 46" stroke="#FF4500" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+
+    <rect x="414" width="362" height="78" rx="10" fill="#231613" stroke="#FF4500" stroke-opacity="0.55" />
+    <rect x="414" y="10" width="4" height="58" rx="2" fill="#FF4500" />
+    <text x="432" y="24" fill="#FF6B35" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">● SUBTEXT · 11 WORDS · [ORIGINAL]</text>
+    <text x="432" y="46" fill="#F0F6FC" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13.5" font-weight="600">Passive-aggressive rant about roommate</text>
+    <text x="432" y="64" fill="#F0F6FC" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13.5" font-weight="600">that conveniently omits OP's own mess</text>
+  </g>
+</svg>
