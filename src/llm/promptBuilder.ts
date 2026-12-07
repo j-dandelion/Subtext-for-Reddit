@@ -81,7 +81,7 @@ export function buildUserPrompt(
   }));
 
   const instructions = [
-    'Distill EVERY item in "targets" into one punchy /r/SUBREDDITNAME-style meta sentence (normal sentence case).',
+    'Distill EVERY item in "targets" into one punchy /r/SUBREDDITNAME-style meta sentence (normal sentence case). Do not label items by thread position ("Top commenter", "Parent commenter", "Child reply", etc.)—lead directly with the trope or move.',
     contextOnly.length > 0
       ? 'Use "context_only" strictly for background understanding—DO NOT emit output lines for context_only IDs.'
       : null,
